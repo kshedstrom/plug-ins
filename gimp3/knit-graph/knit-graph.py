@@ -11,19 +11,16 @@ import sys
 import gi
 gi.require_version("Gimp", "3.0")
 gi.require_version("Gegl", "0.4")
-gi.require_version('GimpUi', '3.0')
 
 from gi.repository import Gimp
-from gi.repository import GimpUi
 from gi.repository import Gegl
 from gi.repository import GObject
 from gi.repository import GLib
+from gi.repository import Gtk
 
 
 PROC_NAME = "kh-python3-knit-graph"
-
-def N_(message): return message
-def _(message): return GLib.dgettext(None, message)
+plug_in_binary = "kh-python3-knit_graph"
 
 def knit_graph_run(procedure, run_mode, image, drawables, config, data):
     if len(drawables) < 1:
@@ -31,6 +28,20 @@ def knit_graph_run(procedure, run_mode, image, drawables, config, data):
             Gimp.PDBStatusType.CALLING_ERROR,
             GLib.Error("Knit graph needs an active drawable/layer", PROC_NAME, 0),
         )
+    if run_mode == Gimp.RunMode.INTERACTIVE:
+        gi.require_version('GimpUi', '3.0')
+        from gi.repository import GimpUi
+
+        GimpUi.init(plug_in_binary)
+
+        dialog = GimpUi.ProcedureDialog.new(procedure, config, "Knit Graph")
+        box = dialog.fill_box("size-box", ["x-scale", "y-scale"])
+        box.set_orientation (Gtk.Orientation.HORIZONTAL)
+        if not dialog.run():
+          dialog.destroy()
+          return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, None)
+        else:
+          dialog.destroy()
 
     src_drawable = drawables[0]
 
@@ -52,6 +63,7 @@ def knit_graph_run(procedure, run_mode, image, drawables, config, data):
     # This is an RGB plug-in result, matching the original GIMP 2 script.
     bytes_per_pixel = 3
     pixel_format = "RGB u8"
+#   bytes_per_pixel = src_drawable.get_bpp()
 
     src_rect = Gegl.Rectangle.new(0, 0, src_w, src_h)
     src_buffer = src_drawable.get_buffer()
